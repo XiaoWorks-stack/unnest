@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>飞牛NAS 批量解压</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --border: #e3e6ea;
+    --text: #1f2329; --muted: #8a9099; --accent: #3370ff;
+    --accent-hover: #2860e0; --ok: #18a058; --err: #d03050; --warn: #f0a020;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .container { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display:flex; align-items:center; gap:6px;}
+  .breadcrumb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+  .breadcrumb a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .list { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; max-height: 360px; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border-bottom: 1px solid var(--border); cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #f0f4ff; }
+  .row .icon { width: 18px; text-align: center; }
+  .row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .size { color: var(--muted); font-size: 12px; }
+  .row input[type=checkbox] { width: 16px; height: 16px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin: 14px 0 0; flex-wrap: wrap; }
+  button { background: var(--accent); color: #fff; border: none; border-radius: 6px;
+    padding: 8px 16px; font-size: 14px; cursor: pointer; font-weight: 500; }
+  button:hover { background: var(--accent-hover); }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  button.danger { background: var(--err); }
+  button.small { padding: 4px 10px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input[type=text], input[type=password], select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; background: #fff; color: var(--text); }
+  .opt-row { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; margin-bottom: 14px; }
+  .opt-block { display:flex; flex-direction:column; gap:8px; }
+  .check-label { display:flex; gap:8px; align-items:flex-start; cursor:pointer; color:var(--text); line-height:1.4;}
+  .check-label input { margin-top:2px; }
+  .check-label .desc { color: var(--muted); font-size:12px; }
+  .radio-group { display: flex; flex-direction: column; gap: 8px; }
+  .radio-group > label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; color: var(--text); line-height:1.4;}
+  .radio-group .desc { color: var(--muted); font-size:12px; }
+  .progress-wrap { margin-top: 10px; }
+  .bar-bg { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar { height: 100%; background: var(--accent); width: 0%; transition: width .3s; }
+  .result-item { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--border); align-items: flex-start; }
+  .result-item:last-child { border-bottom: none; }
+  .badge { font-size: 12px; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
+  .badge.ok { background: #e8f5ee; color: var(--ok); }
+  .badge.err { background: #fbe9ec; color: var(--err); }
+  .badge.del { background: #fff5e6; color: var(--warn); margin-left:4px; }
+  .log { font-size: 12px; color: var(--muted); white-space: pre-wrap; word-break: break-all; }
+  .muted { color: var(--muted); }
+  .selected-count { color: var(--accent); font-weight: 600; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  .pw-list { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+  .pw-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--border); border-radius:6px; }
+  .pw-item .pw-label { flex:1; }
+  .pw-item .pw-val { color:var(--muted); font-size:12px; font-family:monospace; }
+  .pw-add { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .indent { margin-left: 26px; margin-top: 4px; }
+  .hidden { display:none; }
+  details summary { cursor:pointer; color:var(--accent); font-size:13px; user-select:none; }
+  .hint { background:#f0f4ff; border:1px solid #d6e2ff; border-radius:6px; padding:8px 10px; font-size:12px; color:#4a5568; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:22px;">📦</span>
+  <h1>飞牛NAS 批量解压</h1>
+</header>
+
+<div class="container">
+  <!-- 文件浏览器 -->
+  <div class="card">
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="list" id="fileList"></div>
+    <div class="toolbar">
+      <button class="ghost small" onclick="selectAllArchives()">全选压缩包</button>
+      <button class="ghost small" onclick="clearSelection()">清空选择</button>
+      <span class="muted">已选 <span class="selected-count" id="selCount">0</span> 个文件</span>
+    </div>
+  </div>
+
+  <!-- 密码本 -->
+  <div class="card">
+    <h3>🔑 密码本</h3>
+    <div class="pw-list" id="pwList"></div>
+    <div class="pw-add">
+      <label class="field">备注(可选)<input type="text" id="pwLabel" placeholder="如:工作压缩包"></label>
+      <label class="field">密码<input type="text" id="pwValue" placeholder="输入要保存的密码"></label>
+      <button class="small" onclick="addPassword()">添加到密码本</button>
+    </div>
+    <div class="hint">密码保存在容器的 /config 目录(已持久化)。自动解密模式会按密码本逐个尝试。</div>
+  </div>
+
+  <!-- 解压选项 -->
+  <div class="card">
+    <h3>⚙️ 解压选项</h3>
+
+    <!-- 输出位置 -->
+    <div class="opt-row">
+      <div class="opt-block" style="min-width:240px;">
+        <b style="font-size:13px;">输出位置</b>
+        <div class="radio-group">
+          <label><input type="radio" name="mode" value="same" checked>
+            <span>解压到原文件夹</span></label>
+          <label><input type="radio" name="mode" value="custom">
+            <span>指定输出目录</span></label>
+        </div>
+        <label class="field indent hidden" id="targetField">
+          <input type="text" id="targetDir" placeholder="相对挂载根,如 extracted">
+        </label>
+      </div>
+
+      <!-- 行为开关 -->
+      <div class="opt-block" style="min-width:300px;">
+        <b style="font-size:13px;">解压行为</b>
+        <label class="check-label">
+          <input type="checkbox" id="smart">
+          <span>智能解压<br><span class="desc">解压内容只有一个文件/文件夹时不再套外层目录;有多个时才新建同名文件夹</span></span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="unnest">
+          <span>目录解嵌(去套娃)<br><span class="desc">解压后若是单文件夹里还套着单条目(如 A/B/文件),自动把内层逐级上提,去掉多余的外壳目录。勾选后会自动启用智能解压</span></span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="deleteAfter">
+          <span>解压成功后删除压缩包<br><span class="desc">仅在该压缩包解压成功后删除原文件</span></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 密码模式 -->
+    <div class="opt-block">
+      <b style="font-size:13px;">密码模式</b>
+      <div class="radio-group">
+        <label><input type="radio" name="pwmode" value="none" checked>
+          <span>无密码</span></label>
+        <label><input type="radio" name="pwmode" value="single">
+          <span>统一密码<span class="desc">所有压缩包用同一个密码</span></span></label>
+        <label><input type="radio" name="pwmode" value="book">
+          <span>从密码本选用<span class="desc">指定一个密码本里的密码</span></span></label>
+        <label><input type="radio" name="pwmode" value="auto">
+          <span>自动解密<span class="desc">自动尝试密码本里的密码,命中后优先复用,直到失败再换</span></span></label>
+      </div>
+
+      <label class="field indent hidden" id="singlePwField">
+        <input type="password" id="singlePw" placeholder="输入统一密码">
+      </label>
+      <label class="field indent hidden" id="bookPwField">
+        选择密码
+        <select id="bookPwSelect"></select>
+      </label>
+    </div>
+
+    <div class="toolbar">
+      <button id="startBtn" onclick="startExtract()">开始解压</button>
+      <button class="ghost hidden" id="cancelBtn" onclick="cancelExtract()">取消</button>
+    </div>
+  </div>
+
+  <!-- 进度 / 结果 -->
+  <div class="card hidden" id="progressCard">
+    <div><b id="statusText">准备中…</b> <span class="muted" id="progressText"></span></div>
+    <div class="progress-wrap"><div class="bar-bg"><div class="bar" id="bar"></div></div></div>
+    <div id="currentFile" class="muted" style="margin-top:8px;"></div>
+    <div id="results" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<script>
+let selected = new Set();
+let currentPath = "";
+let pollTimer = null;
+let currentTask = null;
+let passwords = [];
+
+function fmtSize(b){if(b<1024)return b+" B";if(b<1048576)return(b/1024).toFixed(1)+" KB";if(b<1073741824)return(b/1048576).toFixed(1)+" MB";return(b/1073741824).toFixed(2)+" GB";}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+// ---------- 文件浏览 ----------
+async function browse(path){
+  const res=await fetch("/api/browse?path="+encodeURIComponent(path));
+  const data=await res.json();
+  if(data.error){alert(data.error);return;}
+  currentPath=data.current;
+  renderBreadcrumb(data.current);
+  renderList(data);
+}
+function renderBreadcrumb(path){
+  const bc=document.getElementById("breadcrumb");
+  let parts=path?path.split("/").filter(Boolean):[];
+  let html='<a onclick="browse(\'\')">🏠 根目录</a>';
+  let acc="";
+  for(const p of parts){acc+=(acc?"/":"")+p;html+=' <span>/</span> <a onclick="browse(\''+acc.replace(/'/g,"\\'")+'\')">'+escapeHtml(p)+'</a>';}
+  bc.innerHTML=html;
+}
+function renderList(data){
+  const list=document.getElementById("fileList");
+  let html="";
+  if(data.current){html+='<div class="row" onclick="browse(\''+data.parent.replace(/'/g,"\\'")+'\')"><span class="icon">⬆️</span><span class="name">.. 返回上级</span></div>';}
+  for(const d of data.dirs){html+='<div class="row" onclick="browse(\''+d.path.replace(/'/g,"\\'")+'\')"><span class="icon">📁</span><span class="name">'+escapeHtml(d.name)+'</span></div>';}
+  for(const f of data.files){
+    const checked=selected.has(f.path)?"checked":"";
+    html+='<div class="row" onclick="toggleFile(event,\''+f.path.replace(/'/g,"\\'")+'\')"><input type="checkbox" '+checked+' onclick="event.stopPropagation();toggleFile(event,\''+f.path.replace(/'/g,"\\'")+'\')"><span class="icon">📦</span><span class="name">'+escapeHtml(f.name)+'</span><span class="size">'+fmtSize(f.size)+'</span></div>';
+  }
+  if(!data.dirs.length&&!data.files.length){html+='<div class="empty">此目录下没有子文件夹或压缩文件</div>';}
+  list.innerHTML=html;
+}
+function toggleFile(ev,path){ev.stopPropagation();if(selected.has(path))selected.delete(path);else selected.add(path);updateSelCount();browse(currentPath);}
+function updateSelCount(){document.getElementById("selCount").textContent=selected.size;}
+async function selectAllArchives(){const res=await fetch("/api/browse?path="+encodeURIComponent(currentPath));const data=await res.json();for(const f of data.files)selected.add(f.path);updateSelCount();renderList(data);}
+function clearSelection(){selected.clear();updateSelCount();browse(currentPath);}
+
+// ---------- 密码本 ----------
+async function loadPasswords(){
+  const res=await fetch("/api/passwords");
+  const data=await res.json();
+  passwords=data.passwords||[];
+  renderPasswords();
+  renderBookSelect();
+}
+function renderPasswords(){
+  const el=document.getElementById("pwList");
+  if(!passwords.length){el.innerHTML='<div class="muted" style="font-size:13px;">密码本为空,在下方添加。</div>';return;}
+  el.innerHTML=passwords.map(p=>
+    '<div class="pw-item"><span class="pw-label">'+escapeHtml(p.label)+'</span><span class="pw-val">'+escapeHtml('•'.repeat(Math.min(p.value.length,10)))+'</span><button class="ghost small danger" onclick="delPassword(\''+encodeURIComponent(p.value)+'\')">删除</button></div>'
+  ).join("");
+}
+function renderBookSelect(){
+  const sel=document.getElementById("bookPwSelect");
+  sel.innerHTML=passwords.map((p,i)=>'<option value="'+i+'">'+escapeHtml(p.label)+'</option>').join("");
+}
+async function addPassword(){
+  const label=document.getElementById("pwLabel").value.trim();
+  const value=document.getElementById("pwValue").value;
+  if(!value){alert("请输入密码");return;}
+  const res=await fetch("/api/passwords",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({label,value})});
+  const data=await res.json();
+  if(data.error){alert(data.error);}
+  passwords=data.passwords||passwords;
+  document.getElementById("pwLabel").value="";
+  document.getElementById("pwValue").value="";
+  renderPasswords();renderBookSelect();
+}
+async function delPassword(encVal){
+  const value=decodeURIComponent(encVal);
+  const res=await fetch("/api/passwords/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({value})});
+  const data=await res.json();
+  passwords=data.passwords||[];
+  renderPasswords();renderBookSelect();
+}
+
+// ---------- 选项联动 ----------
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener("change",()=>{
+  document.getElementById("targetField").classList.toggle("hidden",document.querySelector('input[name=mode]:checked').value!=="custom");
+}));
+document.querySelectorAll('input[name=pwmode]').forEach(r=>r.addEventListener("change",()=>{
+  const m=document.querySelector('input[name=pwmode]:checked').value;
+  document.getElementById("singlePwField").classList.toggle("hidden",m!=="single");
+  document.getElementById("bookPwField").classList.toggle("hidden",m!=="book");
+}));
+// 勾选"目录解嵌"时自动勾上"智能解压"(解嵌需要智能解压才能去掉外层壳)
+document.getElementById("unnest").addEventListener("change",function(){
+  if(this.checked){
+    const s=document.getElementById("smart");
+    s.checked=true;
+  }
+});
+
+// ---------- 解压 ----------
+async function startExtract(){
+  if(selected.size===0){alert("请先选择要解压的文件");return;}
+  const mode=document.querySelector('input[name=mode]:checked').value;
+  const target_dir=document.getElementById("targetDir").value.trim();
+  const smartChecked=document.getElementById("smart").checked;
+  const unnest=document.getElementById("unnest").checked;
+  // 解嵌依赖智能解压才能去掉外层壳目录,勾了解嵌就强制开启智能解压
+  const smart=smartChecked||unnest;
+  const delete_after=document.getElementById("deleteAfter").checked;
+  const pw_mode=document.querySelector('input[name=pwmode]:checked').value;
+
+  if(mode==="custom"&&!target_dir){alert("请填写输出目录");return;}
+
+  let body={files:[...selected],mode,target_dir,smart,unnest,delete_after,pw_mode};
+
+  if(pw_mode==="single"){
+    body.password=document.getElementById("singlePw").value;
+  }else if(pw_mode==="book"){
+    if(!passwords.length){alert("密码本为空,请先添加密码");return;}
+    const idx=parseInt(document.getElementById("bookPwSelect").value||"0");
+    body.passwords=[passwords[idx].value];
+  }else if(pw_mode==="auto"){
+    if(!passwords.length){alert("自动解密需要密码本里有密码");return;}
+    body.passwords=passwords.map(p=>p.value);
+  }
+
+  if(delete_after){
+    if(!confirm("已勾选「解压成功后删除压缩包」。\n解压成功的原始压缩包将被删除,确定继续?"))return;
+  }
+
+  const res=await fetch("/api/extract",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await res.json();
+  if(data.error){alert(data.error);return;}
+  currentTask=data.task_id;
+
+  document.getElementById("progressCard").classList.remove("hidden");
+  document.getElementById("startBtn").disabled=true;
+  document.getElementById("cancelBtn").classList.remove("hidden");
+  document.getElementById("results").innerHTML="";
+  poll();
+}
+
+function poll(){
+  if(pollTimer)clearTimeout(pollTimer);
+  fetch("/api/task/"+currentTask).then(r=>r.json()).then(t=>{
+    const pct=t.total?Math.round(t.done/t.total*100):0;
+    document.getElementById("bar").style.width=pct+"%";
+    document.getElementById("progressText").textContent=t.done+" / "+t.total;
+    document.getElementById("currentFile").textContent=t.current_file?("正在处理: "+t.current_file):"";
+    const sm={pending:"准备中…",running:"解压中…",finished:"已完成",cancelled:"已取消"};
+    document.getElementById("statusText").textContent=sm[t.status]||t.status;
+    renderResults(t.results);
+    if(t.status==="finished"||t.status==="cancelled"){
+      document.getElementById("startBtn").disabled=false;
+      document.getElementById("cancelBtn").classList.add("hidden");
+      document.getElementById("currentFile").textContent="";
+      // 任务结束:把已删除的原包、以及已成功解压的文件从选择中移除,
+      // 避免下次解压时再次提交这些(已删除的会报"文件不存在")
+      for(const r of t.results){
+        if(r.deleted || r.ok){ selected.delete(r.file); }
+      }
+      updateSelCount();
+      // 解压完可能删了文件,刷新列表
+      browse(currentPath);
+      return;
+    }
+    pollTimer=setTimeout(poll,800);
+  });
+}
+function renderResults(results){
+  const el=document.getElementById("results");
+  let html="";
+  for(const r of results){
+    const badge=r.ok?'<span class="badge ok">成功</span>':'<span class="badge err">失败</span>';
+    const del=r.deleted?'<span class="badge del">已删除原包</span>':'';
+    html+='<div class="result-item">'+badge+del+'<div style="flex:1;"><div>'+escapeHtml(r.file)+'</div>'+(r.ok?'':'<div class="log">'+escapeHtml(r.log||'')+'</div>')+'</div></div>';
+  }
+  el.innerHTML=html;
+}
+async function cancelExtract(){if(!currentTask)return;await fetch("/api/task/"+currentTask+"/cancel",{method:"POST"});}
+
+// 初始化
+browse("");
+loadPasswords();
+</script>
+</body>
+</html>

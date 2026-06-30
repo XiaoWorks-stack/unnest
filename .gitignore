@@ -1,0 +1,28 @@
+# Runtime data — never commit user archives or extracted files
+/data/
+data/
+
+# Persisted config (contains the password book in plaintext)
+/config/
+config/
+passwords.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Docker local overrides
+docker-compose.override.yml

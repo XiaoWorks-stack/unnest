@@ -1,0 +1,24 @@
+services:
+  unnest:
+    build: .
+    # Or use a prebuilt image instead of building locally:
+    # image: ghcr.io/YOUR_USERNAME/unnest:latest
+    container_name: unnest
+    ports:
+      # host:container — change the host port (left) if 8000 is taken.
+      # The container always listens on 8000; do NOT change the right side.
+      - "8000:8000"
+    volumes:
+      # The directory you want to browse and extract archives in.
+      # Change the left side to your own path. Keep the right side as /data.
+      - ./data:/data
+      # Persists the password book (passwords.json). Keep the right side as /config.
+      - ./config:/config
+    environment:
+      - DATA_ROOT=/data
+      - CONFIG_DIR=/config
+    # Run as a specific user so extracted files have the right ownership.
+    # Match this to the owner of your data directory (e.g. your NAS user).
+    # Comment this line out to run as root.
+    user: "1000:1000"
+    restart: unless-stopped
